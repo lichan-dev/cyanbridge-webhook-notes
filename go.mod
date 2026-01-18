@@ -1,3 +1,3 @@
 module github.com/lichan-dev/cyanbridge-webhook-notes
 
-go 1.22
+go 1.23
