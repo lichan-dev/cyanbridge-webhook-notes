@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	notes "github.com/lichan-dev/cyanbridge-webhook-notes"
@@ -18,6 +19,10 @@ func main() {
 	store := notes.NewStore(30 * time.Minute)
 
 	http.HandleFunc("/webhook", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
 		body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
 		if err != nil {
 			http.Error(w, "read failed", http.StatusBadRequest)
@@ -27,7 +32,11 @@ func main() {
 			http.Error(w, "invalid signature", http.StatusUnauthorized)
 			return
 		}
-		eventID := r.Header.Get("X-Event-Id")
+		eventID := strings.TrimSpace(r.Header.Get("X-Event-Id"))
+		if eventID == "" {
+			http.Error(w, "missing X-Event-Id", http.StatusBadRequest)
+			return
+		}
 		if !store.Claim(eventID, time.Now()) {
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte("duplicate ignored\n"))
